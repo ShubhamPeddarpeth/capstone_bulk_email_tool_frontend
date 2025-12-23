@@ -1,37 +1,59 @@
-import { createSlice, createAsyncThunk } from '@reactjs/toolkit';
-import { sendBulkEmails } from './services/emailApi';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import { fetchGroupsApi, sendMailApi } from './services/emailAPi';
 
-export const sendEmailsThunk = createAsyncTHunk(
-  'email/send',
+export const fetchGroups = createAsyncThunk(
+  'email/fetchGroups',
+  async (_, { rejectWithValue }) => {
+    try {
+      const res = await fetchGroupsApi();
+
+     console.log(res)
+      return res.data.groups;
+    } catch (err) {
+      return rejectWithValue('failed to load groups');
+    }
+  }
+);
+
+export const sendBulkMail = createAsyncThunk(
+  'email/sendMail',
   async (payload, { rejectWithValue }) => {
     try {
-      const res = await sendBulkEmails(payload);
-      return res.data;
+      await sendMailApi(payload);
     } catch (err) {
-      return rejectWithValue(
-        err.response?.data?.message || 'Bulk email failed'
-      );
+      return rejectWithValue('Failed to send emails');
     }
   }
 );
 
 const emailSlice = createSlice({
   name: 'email',
-  initailState: {
+  initialState: {
+    groups: [],
     loading: false,
     error: null,
   },
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(sendEmailsThunk.pending, (state) => {
+      .addCase(fetchGroups.pending, (state) => {
         state.loading = true;
-        state.error = null;
       })
-      .addCase(sendEmailsThunk.fulfilled, (state) => {
+      .addCase(fetchGroups.fulfilled, (state, action) => {
+        state.loading = false;
+        state.groups = action.payload;
+      })
+      .addCase(fetchGroups.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload || 'Failed'
+      })
+      .addCase(sendBulkMail.pending, (state) => {
+        state.loading = true;
+      })
+      .addCase(sendBulkMail.fulfilled, (state) => {
         state.loading = false;
       })
-      .addCase(sendBulkEmails.rejected, (state, action) => {
+      .addCase(sendBulkMail.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
       });
